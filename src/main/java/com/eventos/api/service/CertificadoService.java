@@ -23,9 +23,14 @@ public class CertificadoService {
 
     private final CertificadoRepository repository;
     private final InscricaoService inscricaoService;
+    private final UsuarioAutenticadoService usuarioAutenticadoService;
 
     public CertificadoResponse emitir(Long inscricaoId) {
         Inscricao inscricao = inscricaoService.buscarEntidade(inscricaoId);
+        usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
+                inscricao.getEvento(),
+                "Você só pode emitir certificados para eventos organizados por você."
+        );
 
         if (inscricao.getEvento().getStatus() == StatusEvento.CANCELADO) {
             throw new RegraDeNegocioException("Não é possível emitir certificado para um evento cancelado.");
@@ -49,10 +54,14 @@ public class CertificadoService {
     public CertificadoResponse buscarPorId(Long id) {
         Certificado certificado = repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Certificado não encontrado."));
+        usuarioAutenticadoService.exigirAcessoAInscricao(certificado.getInscricao());
         return CertificadoResponse.from(certificado);
     }
 
     public List<CertificadoResponse> listarPorUsuario(Long usuarioId) {
+        usuarioAutenticadoService.exigirProprioUsuarioOuAdmin(
+                usuarioId, "Você só pode consultar seus próprios certificados."
+        );
         return repository.findByInscricao_Usuario_Id(usuarioId).stream()
                 .map(CertificadoResponse::from)
                 .toList();

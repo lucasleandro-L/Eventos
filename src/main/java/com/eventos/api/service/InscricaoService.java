@@ -2,6 +2,7 @@ package com.eventos.api.service;
 
 import com.eventos.api.dto.InscricaoRequest;
 import com.eventos.api.dto.InscricaoResponse;
+import com.eventos.api.exception.AcessoNegadoException;
 import com.eventos.api.exception.ConflitoException;
 import com.eventos.api.exception.RecursoNaoEncontradoException;
 import com.eventos.api.exception.RegraDeNegocioException;
@@ -23,8 +24,14 @@ public class InscricaoService {
     private final InscricaoRepository repository;
     private final EventoService eventoService;
     private final UsuarioService usuarioService;
+    private final UsuarioAutenticadoService usuarioAutenticadoService;
 
     public InscricaoResponse criar(Long eventoId, InscricaoRequest req) {
+        Usuario atual = usuarioAutenticadoService.getUsuarioAtual();
+        if (!atual.getId().equals(req.usuarioId())) {
+            throw new AcessoNegadoException("Você só pode realizar inscrições para o seu próprio usuário.");
+        }
+
         Evento evento = eventoService.buscarEntidade(eventoId);
         Usuario usuario = usuarioService.buscarEntidade(req.usuarioId());
 
@@ -53,21 +60,33 @@ public class InscricaoService {
     }
 
     public List<InscricaoResponse> listarPorEvento(Long eventoId) {
-        eventoService.buscarEntidade(eventoId);
+        Evento evento = eventoService.buscarEntidade(eventoId);
+        usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
+                evento, "Você só pode listar inscrições de eventos organizados por você."
+        );
         return repository.findByEventoId(eventoId).stream().map(InscricaoResponse::from).toList();
     }
 
     public List<InscricaoResponse> listarPorUsuario(Long usuarioId) {
+        usuarioAutenticadoService.exigirProprioUsuarioOuAdmin(
+                usuarioId, "Você só pode consultar suas próprias inscrições."
+        );
         usuarioService.buscarEntidade(usuarioId);
         return repository.findByUsuarioId(usuarioId).stream().map(InscricaoResponse::from).toList();
     }
 
     public InscricaoResponse buscarPorId(Long id) {
-        return InscricaoResponse.from(buscarEntidade(id));
+        Inscricao inscricao = buscarEntidade(id);
+        usuarioAutenticadoService.exigirAcessoAInscricao(inscricao);
+        return InscricaoResponse.from(inscricao);
     }
 
     public InscricaoResponse cancelar(Long id) {
         Inscricao inscricao = buscarEntidade(id);
+        usuarioAutenticadoService.exigirProprioUsuarioOuAdmin(
+                inscricao.getUsuario().getId(),
+                "Você só pode cancelar suas próprias inscrições."
+        );
         if (inscricao.getStatus() == StatusInscricao.CANCELADA) {
             throw new RegraDeNegocioException("Esta inscrição já está cancelada.");
         }
@@ -77,6 +96,10 @@ public class InscricaoService {
 
     public InscricaoResponse registrarPresenca(Long id, boolean presente) {
         Inscricao inscricao = buscarEntidade(id);
+        usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
+                inscricao.getEvento(),
+                "Você só pode registrar presença em eventos organizados por você."
+        );
         if (inscricao.getStatus() != StatusInscricao.ATIVA) {
             throw new RegraDeNegocioException("Não é possível registrar presença em uma inscrição cancelada.");
         }

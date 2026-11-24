@@ -5,6 +5,7 @@ import com.eventos.api.dto.ErroResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -53,8 +54,14 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler({AcessoNegadoException.class, AccessDeniedException.class})
+    public ResponseEntity<ErroResponse> tratarAcessoNegado(RuntimeException ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                ErroResponse.semCampos(403, "Acesso negado", ex.getMessage(), req.getRequestURI())
+        );
+    }
+
     private CampoErro paraCampoErro(FieldError erro) {
         return new CampoErro(erro.getField(), erro.getDefaultMessage());
     }
-
 }

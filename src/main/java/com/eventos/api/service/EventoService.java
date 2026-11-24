@@ -2,6 +2,7 @@ package com.eventos.api.service;
 
 import com.eventos.api.dto.EventoRequest;
 import com.eventos.api.dto.EventoResponse;
+import com.eventos.api.exception.AcessoNegadoException;
 import com.eventos.api.exception.RegraDeNegocioException;
 import com.eventos.api.model.*;
 import com.eventos.api.repository.EventoRepository;
@@ -20,8 +21,14 @@ public class EventoService {
     private final CategoriaService categoriaService;
     private final UsuarioService usuarioService;
     private final InscricaoRepository inscricaoRepository;
+    private final UsuarioAutenticadoService usuarioAutenticadoService;
 
     public EventoResponse criar(EventoRequest req) {
+        Usuario atual = usuarioAutenticadoService.getUsuarioAtual();
+        if (!usuarioAutenticadoService.isAdmin(atual) && !atual.getId().equals(req.organizadorId())) {
+            throw new AcessoNegadoException("Um organizador só pode criar eventos vinculados ao seu próprio usuário.");
+        }
+
         validarData(req.dataEvento());
         Categoria categoria = categoriaService.buscarEntidade(req.categoriaId());
         Usuario organizador = validarOrganizador(req.organizadorId());
@@ -51,8 +58,16 @@ public class EventoService {
     }
 
     public EventoResponse atualizar(Long id, EventoRequest req) {
-        validarData(req.dataEvento());
         Evento evento = buscarEntidade(id);
+        usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
+                evento, "Você só pode atualizar eventos organizados por você."
+        );
+        Usuario atual = usuarioAutenticadoService.getUsuarioAtual();
+        if (!usuarioAutenticadoService.isAdmin(atual) && !atual.getId().equals(req.organizadorId())) {
+            throw new AcessoNegadoException("Você não pode transferir a organização do evento para outro usuário.");
+        }
+
+        validarData(req.dataEvento());
         Categoria categoria = categoriaService.buscarEntidade(req.categoriaId());
         Usuario organizador = validarOrganizador(req.organizadorId());
         preencher(evento, req, categoria, organizador);
@@ -61,6 +76,9 @@ public class EventoService {
 
     public EventoResponse cancelar(Long id) {
         Evento evento = buscarEntidade(id);
+        usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
+                evento, "Você só pode cancelar eventos organizados por você."
+        );
         evento.setStatus(StatusEvento.CANCELADO);
         return paraResponse(repository.save(evento));
     }
@@ -90,7 +108,6 @@ public class EventoService {
     }
 
     private void validarData(LocalDate dataEvento) {
-
         if (dataEvento.isBefore(LocalDate.now())) {
             throw new RegraDeNegocioException("A data do evento não pode ser uma data passada.");
         }
@@ -98,7 +115,6 @@ public class EventoService {
 
     private Usuario validarOrganizador(Long organizadorId) {
         Usuario organizador = usuarioService.buscarEntidade(organizadorId);
-
         if (!organizador.isAtivo()) {
             throw new RegraDeNegocioException("Usuário inativo não pode ser organizador de eventos.");
         }
