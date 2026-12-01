@@ -7,6 +7,8 @@ import com.eventos.api.dto.UsuarioResponse;
 import com.eventos.api.service.CertificadoService;
 import com.eventos.api.service.InscricaoService;
 import com.eventos.api.service.UsuarioService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,49 +17,56 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Usuários", description = "Administração de usuários (ADMIN) e consulta de inscrições/certificados do próprio usuário")
 @RestController
 @RequestMapping("/api/v1/usuarios")
 @RequiredArgsConstructor
 public class UsuarioController {
 
-    private final UsuarioService service;
+    private final UsuarioService usuarioService;
     private final InscricaoService inscricaoService;
     private final CertificadoService certificadoService;
 
+    @Operation(summary = "Criar usuário (Admin)", description = "Cadastra usuário com qualquer perfil (ADMIN, ORGANIZADOR, PARTICIPANTE). Exclusivo ADMIN.")
     @PostMapping
     public ResponseEntity<UsuarioResponse> criar(@Valid @RequestBody UsuarioRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.criar(req));
+        return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.criar(req));
     }
 
+    @Operation(summary = "Listar usuários", description = "Lista todos os usuários do sistema. Exclusivo ADMIN.")
     @GetMapping
-    public List<UsuarioResponse> listar() {
-        return service.listar();
+    public ResponseEntity<List<UsuarioResponse>> listar() {
+        return ResponseEntity.ok(usuarioService.listar());
     }
 
+    @Operation(summary = "Buscar usuário por ID", description = "Consulta dados de um usuário específico. Exclusivo ADMIN.")
     @GetMapping("/{id}")
-    public UsuarioResponse buscar(@PathVariable Long id) {
-        return service.buscarPorId(id);
+    public ResponseEntity<UsuarioResponse> buscarPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(usuarioService.buscarPorId(id));
     }
 
+    @Operation(summary = "Atualizar usuário", description = "Atualiza dados e perfil de um usuário. Exclusivo ADMIN.")
     @PutMapping("/{id}")
-    public UsuarioResponse atualizar(@PathVariable Long id, @Valid @RequestBody UsuarioRequest req) {
-        return service.atualizar(id, req);
+    public ResponseEntity<UsuarioResponse> atualizar(@PathVariable Long id, @Valid @RequestBody UsuarioRequest req) {
+        return ResponseEntity.ok(usuarioService.atualizar(id, req));
     }
 
+    @Operation(summary = "Desativar usuário", description = "Realiza desativação lógica (ativo = false) do usuário. Exclusivo ADMIN.")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> inativar(@PathVariable Long id) {
-        service.inativar(id);
+    public ResponseEntity<Void> desativar(@PathVariable Long id) {
+        usuarioService.inativar(id);
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Listar inscrições do usuário", description = "Retorna as inscrições do usuário. Permitido apenas ao próprio usuário ou ADMIN.")
     @GetMapping("/{id}/inscricoes")
-    public List<InscricaoResponse> listarInscricoes(@PathVariable Long id) {
-        return inscricaoService.listarPorUsuario(id);
+    public ResponseEntity<List<InscricaoResponse>> listarInscricoes(@PathVariable Long id) {
+        return ResponseEntity.ok(inscricaoService.listarPorUsuario(id));
     }
 
+    @Operation(summary = "Listar certificados do usuário", description = "Retorna os certificados emitidos para o usuário. Permitido apenas ao próprio usuário ou ADMIN.")
     @GetMapping("/{id}/certificados")
-    public List<CertificadoResponse> listarCertificados(@PathVariable Long id) {
-        return certificadoService.listarPorUsuario(id);
+    public ResponseEntity<List<CertificadoResponse>> listarCertificados(@PathVariable Long id) {
+        return ResponseEntity.ok(certificadoService.listarPorUsuario(id));
     }
-
 }

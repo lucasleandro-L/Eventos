@@ -4,6 +4,10 @@ import com.eventos.api.dto.InscricaoRequest;
 import com.eventos.api.dto.InscricaoResponse;
 import com.eventos.api.dto.PresencaRequest;
 import com.eventos.api.service.InscricaoService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -12,34 +16,40 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Inscrições e Presença", description = "Inscrição de participantes, cancelamento e registro de presença em eventos")
 @RestController
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class InscricaoController {
 
-    private final InscricaoService service;
+    private final InscricaoService inscricaoService;
 
-    @PostMapping("/api/v1/eventos/{eventoId}/inscricoes")
-    public ResponseEntity<InscricaoResponse> criar(@PathVariable Long eventoId, @Valid @RequestBody InscricaoRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.criar(eventoId, req));
+    @Operation(summary = "Inscrever participante em evento", description = "Realiza inscrição ativa. Exige perfil PARTICIPANTE inscrevendo a si mesmo.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Inscrição realizada"),
+            @ApiResponse(responseCode = "403", description = "Tentativa de inscrever outro usuário ou perfil não autorizado"),
+            @ApiResponse(responseCode = "409", description = "Inscrição duplicada ou evento lotado")
+    })
+    @PostMapping("/eventos/{eventoId}/inscricoes")
+    public ResponseEntity<InscricaoResponse> inscrever(@PathVariable Long eventoId, @Valid @RequestBody InscricaoRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(inscricaoService.criar(eventoId, req));
     }
 
-    @GetMapping("/api/v1/eventos/{eventoId}/inscricoes")
-    public List<InscricaoResponse> listarPorEvento(@PathVariable Long eventoId) {
-        return service.listarPorEvento(eventoId);
+    @Operation(summary = "Listar inscritos do evento", description = "Retorna os inscritos de um evento. Permitido apenas ao organizador dono ou ADMIN.")
+    @GetMapping("/eventos/{eventoId}/inscricoes")
+    public ResponseEntity<List<InscricaoResponse>> listarPorEvento(@PathVariable Long eventoId) {
+        return ResponseEntity.ok(inscricaoService.listarPorEvento(eventoId));
     }
 
-    @GetMapping("/api/v1/inscricoes/{id}")
-    public InscricaoResponse buscar(@PathVariable Long id) {
-        return service.buscarPorId(id);
+    @Operation(summary = "Cancelar inscrição", description = "Cancela uma inscrição ativa. Permitido ao próprio participante ou ADMIN.")
+    @PatchMapping("/inscricoes/{inscricaoId}/cancelar")
+    public ResponseEntity<InscricaoResponse> cancelar(@PathVariable Long inscricaoId) {
+        return ResponseEntity.ok(inscricaoService.cancelar(inscricaoId));
     }
 
-    @PatchMapping("/api/v1/inscricoes/{id}/cancelar")
-    public InscricaoResponse cancelar(@PathVariable Long id) {
-        return service.cancelar(id);
-    }
-
-    @PatchMapping("/api/v1/inscricoes/{id}/presenca")
-    public InscricaoResponse registrarPresenca(@PathVariable Long id, @Valid @RequestBody PresencaRequest req) {
-        return service.registrarPresenca(id, req.presente());
+    @Operation(summary = "Registrar presença", description = "Confirma ou remove a presença do participante. Permitido ao organizador do evento ou ADMIN.")
+    @PatchMapping("/inscricoes/{inscricaoId}/presenca")
+    public ResponseEntity<InscricaoResponse> registrarPresenca(@PathVariable Long inscricaoId, @Valid @RequestBody PresencaRequest req) {
+        return ResponseEntity.ok(inscricaoService.registrarPresenca(inscricaoId, req.presente()));
     }
 }
