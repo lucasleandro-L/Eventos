@@ -1,5 +1,6 @@
 package com.eventos.api.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.eventos.api.dto.CategoriaRequest;
 import com.eventos.api.dto.CategoriaResponse;
 import com.eventos.api.exception.ConflitoException;
@@ -20,8 +21,8 @@ public class CategoriaService {
     private final CategoriaRepository repository;
     private final EventoRepository eventoRepository;
 
+    @Transactional
     public CategoriaResponse criar(CategoriaRequest req) {
-
         if (repository.existsByNomeIgnoreCase(req.nome())) {
             throw new ConflitoException("Já existe uma categoria com esse nome.");
         }
@@ -31,14 +32,17 @@ public class CategoriaService {
         return CategoriaResponse.from(repository.save(categoria));
     }
 
+    @Transactional(readOnly = true)
     public List<CategoriaResponse> listar() {
         return repository.findAll().stream().map(CategoriaResponse::from).toList();
     }
 
+    @Transactional(readOnly = true)
     public CategoriaResponse buscarPorId(Long id) {
         return CategoriaResponse.from(buscarEntidade(id));
     }
 
+    @Transactional
     public CategoriaResponse atualizar(Long id, CategoriaRequest req) {
         Categoria categoria = buscarEntidade(id);
         repository.findByNomeIgnoreCase(req.nome()).ifPresent(existente -> {
@@ -51,6 +55,7 @@ public class CategoriaService {
         return CategoriaResponse.from(repository.save(categoria));
     }
 
+    @Transactional
     public void excluir(Long id) {
         Categoria categoria = buscarEntidade(id);
         if (!eventoRepository.findByCategoriaId(id).isEmpty()) {
@@ -59,6 +64,7 @@ public class CategoriaService {
         repository.delete(categoria);
     }
 
+    @Transactional(readOnly = true)
     public Categoria buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Categoria não encontrada."));

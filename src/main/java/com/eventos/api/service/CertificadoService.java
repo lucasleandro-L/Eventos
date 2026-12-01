@@ -1,5 +1,6 @@
 package com.eventos.api.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.eventos.api.dto.CertificadoResponse;
 import com.eventos.api.dto.ValidacaoCertificadoResponse;
 import com.eventos.api.exception.ConflitoException;
@@ -25,6 +26,7 @@ public class CertificadoService {
     private final InscricaoService inscricaoService;
     private final UsuarioAutenticadoService usuarioAutenticadoService;
 
+    @Transactional
     public CertificadoResponse emitir(Long inscricaoId) {
         Inscricao inscricao = inscricaoService.buscarEntidade(inscricaoId);
         usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
@@ -51,6 +53,7 @@ public class CertificadoService {
         return CertificadoResponse.from(repository.save(certificado));
     }
 
+    @Transactional(readOnly = true)
     public CertificadoResponse buscarPorId(Long id) {
         Certificado certificado = repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Certificado não encontrado."));
@@ -58,6 +61,7 @@ public class CertificadoService {
         return CertificadoResponse.from(certificado);
     }
 
+    @Transactional(readOnly = true)
     public List<CertificadoResponse> listarPorUsuario(Long usuarioId) {
         usuarioAutenticadoService.exigirProprioUsuarioOuAdmin(
                 usuarioId, "Você só pode consultar seus próprios certificados."
@@ -67,6 +71,7 @@ public class CertificadoService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public ValidacaoCertificadoResponse validarPorCodigo(String codigo) {
         Certificado certificado = repository.findByCodigoValidacao(codigo)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Certificado não encontrado para o código informado."));

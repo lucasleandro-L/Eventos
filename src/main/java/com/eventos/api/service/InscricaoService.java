@@ -1,5 +1,6 @@
 package com.eventos.api.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.eventos.api.dto.InscricaoRequest;
 import com.eventos.api.dto.InscricaoResponse;
 import com.eventos.api.exception.AcessoNegadoException;
@@ -26,6 +27,7 @@ public class InscricaoService {
     private final UsuarioService usuarioService;
     private final UsuarioAutenticadoService usuarioAutenticadoService;
 
+    @Transactional
     public InscricaoResponse criar(Long eventoId, InscricaoRequest req) {
         Usuario atual = usuarioAutenticadoService.getUsuarioAtual();
         if (!atual.getId().equals(req.usuarioId())) {
@@ -59,6 +61,7 @@ public class InscricaoService {
         return InscricaoResponse.from(repository.save(inscricao));
     }
 
+    @Transactional(readOnly = true)
     public List<InscricaoResponse> listarPorEvento(Long eventoId) {
         Evento evento = eventoService.buscarEntidade(eventoId);
         usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
@@ -67,6 +70,7 @@ public class InscricaoService {
         return repository.findByEventoId(eventoId).stream().map(InscricaoResponse::from).toList();
     }
 
+    @Transactional(readOnly = true)
     public List<InscricaoResponse> listarPorUsuario(Long usuarioId) {
         usuarioAutenticadoService.exigirProprioUsuarioOuAdmin(
                 usuarioId, "Você só pode consultar suas próprias inscrições."
@@ -75,12 +79,14 @@ public class InscricaoService {
         return repository.findByUsuarioId(usuarioId).stream().map(InscricaoResponse::from).toList();
     }
 
+    @Transactional(readOnly = true)
     public InscricaoResponse buscarPorId(Long id) {
         Inscricao inscricao = buscarEntidade(id);
         usuarioAutenticadoService.exigirAcessoAInscricao(inscricao);
         return InscricaoResponse.from(inscricao);
     }
 
+    @Transactional
     public InscricaoResponse cancelar(Long id) {
         Inscricao inscricao = buscarEntidade(id);
         usuarioAutenticadoService.exigirProprioUsuarioOuAdmin(
@@ -94,6 +100,7 @@ public class InscricaoService {
         return InscricaoResponse.from(repository.save(inscricao));
     }
 
+    @Transactional
     public InscricaoResponse registrarPresenca(Long id, boolean presente) {
         Inscricao inscricao = buscarEntidade(id);
         usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
@@ -107,6 +114,7 @@ public class InscricaoService {
         return InscricaoResponse.from(repository.save(inscricao));
     }
 
+    @Transactional(readOnly = true)
     public Inscricao buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição não encontrada."));

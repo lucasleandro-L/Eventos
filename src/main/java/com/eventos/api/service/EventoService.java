@@ -1,5 +1,6 @@
 package com.eventos.api.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.eventos.api.dto.EventoRequest;
 import com.eventos.api.dto.EventoResponse;
 import com.eventos.api.exception.AcessoNegadoException;
@@ -23,6 +24,7 @@ public class EventoService {
     private final InscricaoRepository inscricaoRepository;
     private final UsuarioAutenticadoService usuarioAutenticadoService;
 
+    @Transactional
     public EventoResponse criar(EventoRequest req) {
         Usuario atual = usuarioAutenticadoService.getUsuarioAtual();
         if (!usuarioAutenticadoService.isAdmin(atual) && !atual.getId().equals(req.organizadorId())) {
@@ -39,6 +41,7 @@ public class EventoService {
         return paraResponse(repository.save(evento));
     }
 
+    @Transactional(readOnly = true)
     public List<EventoResponse> listar(StatusEvento status, Long categoriaId) {
         List<Evento> eventos;
         if (status != null && categoriaId != null) {
@@ -53,10 +56,12 @@ public class EventoService {
         return eventos.stream().map(this::paraResponse).toList();
     }
 
+    @Transactional(readOnly = true)
     public EventoResponse buscarPorId(Long id) {
         return paraResponse(buscarEntidade(id));
     }
 
+    @Transactional
     public EventoResponse atualizar(Long id, EventoRequest req) {
         Evento evento = buscarEntidade(id);
         usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
@@ -74,6 +79,7 @@ public class EventoService {
         return paraResponse(repository.save(evento));
     }
 
+    @Transactional
     public EventoResponse cancelar(Long id) {
         Evento evento = buscarEntidade(id);
         usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
@@ -83,6 +89,7 @@ public class EventoService {
         return paraResponse(repository.save(evento));
     }
 
+    @Transactional
     public void excluir(Long id) {
         Evento evento = buscarEntidade(id);
         if (!inscricaoRepository.findByEventoId(id).isEmpty()) {
@@ -91,6 +98,7 @@ public class EventoService {
         repository.delete(evento);
     }
 
+    @Transactional(readOnly = true)
     public Evento buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new com.eventos.api.exception.RecursoNaoEncontradoException("Evento não encontrado."));
