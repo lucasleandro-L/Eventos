@@ -374,4 +374,101 @@ class PermissoesTest {
         );
         assertEquals(HttpStatus.CONFLICT, duplicada.getStatusCode());
     }
+    // ==================== 5. REGRAS DE NEGÓCIO E VALIDAÇÕES ====================
+
+    @Test
+    void test13_criarEventoComDataPassadaRetorna400BadRequest() {
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.post()
+                        .uri("/eventos")
+                        .header("Authorization", "Bearer " + tokenOrganizadorA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(new EventoRequest(
+                                "Evento Passado",
+                                "Desc",
+                                LocalDate.now().minusDays(2),
+                                "Sala 1",
+                                4,
+                                20,
+                                categoriaBase.id(),
+                                organizadorA.id()
+                        ))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void test14_emitirCertificadoSemPresencaConfirmadaRetorna400BadRequest() {
+        EventoResponse evento = criarEvento(organizadorA, tokenOrganizadorA, 20);
+        InscricaoResponse inscricao = client.post()
+                .uri("/eventos/" + evento.id() + "/inscricoes")
+                .header("Authorization", "Bearer " + tokenParticipanteA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new InscricaoRequest(participanteA.id()))
+                .retrieve()
+                .body(InscricaoResponse.class);
+        assertNotNull(inscricao);
+
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.post()
+                        .uri("/inscricoes/" + inscricao.id() + "/certificado")
+                        .header("Authorization", "Bearer " + tokenOrganizadorA)
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void test15_inscricaoEmEventoLotadoRetorna409Conflict() {
+        EventoResponse eventoLotado = criarEvento(organizadorA, tokenOrganizadorA, 1);
+
+        client.post()
+                .uri("/eventos/" + eventoLotado.id() + "/inscricoes")
+                .header("Authorization", "Bearer " + tokenParticipanteA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new InscricaoRequest(participanteA.id()))
+                .retrieve()
+                .toBodilessEntity();
+
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.post()
+                        .uri("/eventos/" + eventoLotado.id() + "/inscricoes")
+                        .header("Authorization", "Bearer " + tokenParticipanteB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(new InscricaoRequest(participanteB.id()))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+    }
+
+    @Test
+    void test16_excluirCategoriaComEventoVinculadoRetorna400BadRequest() {
+        criarEvento(organizadorA, tokenOrganizadorA, 10);
+
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.delete()
+                        .uri("/categorias/" + categoriaBase.id())
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void test17_cadastroComDadosInvalidosRetorna422UnprocessableEntity() {
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.post()
+                        .uri("/auth/cadastro")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(new CadastroRequest("", "email-invalido", "123"))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
+    }
 }
