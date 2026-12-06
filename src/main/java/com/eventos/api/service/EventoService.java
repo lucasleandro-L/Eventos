@@ -1,15 +1,20 @@
 package com.eventos.api.service;
 
-import org.springframework.transaction.annotation.Transactional;
 import com.eventos.api.dto.EventoRequest;
 import com.eventos.api.dto.EventoResponse;
 import com.eventos.api.exception.AcessoNegadoException;
+import com.eventos.api.exception.RecursoNaoEncontradoException;
 import com.eventos.api.exception.RegraDeNegocioException;
-import com.eventos.api.model.*;
+import com.eventos.api.model.Categoria;
+import com.eventos.api.model.Evento;
+import com.eventos.api.model.StatusEvento;
+import com.eventos.api.model.StatusInscricao;
+import com.eventos.api.model.Usuario;
 import com.eventos.api.repository.EventoRepository;
 import com.eventos.api.repository.InscricaoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -73,6 +78,11 @@ public class EventoService {
         }
 
         validarData(req.dataEvento());
+        long ativas = inscricaoRepository.countByEventoIdAndStatus(id, StatusInscricao.ATIVA);
+        if (req.capacidade() < ativas) {
+            throw new RegraDeNegocioException("A capacidade não pode ser menor que o total de inscritos ativos (" + ativas + ").");
+        }
+
         Categoria categoria = categoriaService.buscarEntidade(req.categoriaId());
         Usuario organizador = validarOrganizador(req.organizadorId());
         preencher(evento, req, categoria, organizador);
@@ -85,6 +95,9 @@ public class EventoService {
         usuarioAutenticadoService.exigirOrganizadorDoEventoOuAdmin(
                 evento, "Você só pode cancelar eventos organizados por você."
         );
+        if (evento.getStatus() == StatusEvento.CANCELADO) {
+            throw new RegraDeNegocioException("Este evento já está cancelado.");
+        }
         evento.setStatus(StatusEvento.CANCELADO);
         return paraResponse(repository.save(evento));
     }
@@ -101,7 +114,7 @@ public class EventoService {
     @Transactional(readOnly = true)
     public Evento buscarEntidade(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new com.eventos.api.exception.RecursoNaoEncontradoException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
     }
 
     private void preencher(Evento evento, EventoRequest req, Categoria categoria, Usuario organizador) {

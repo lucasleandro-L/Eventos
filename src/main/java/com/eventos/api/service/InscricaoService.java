@@ -1,6 +1,5 @@
 package com.eventos.api.service;
 
-import org.springframework.transaction.annotation.Transactional;
 import com.eventos.api.dto.InscricaoRequest;
 import com.eventos.api.dto.InscricaoResponse;
 import com.eventos.api.exception.AcessoNegadoException;
@@ -15,8 +14,10 @@ import com.eventos.api.model.Usuario;
 import com.eventos.api.repository.InscricaoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -45,10 +46,20 @@ public class InscricaoService {
             throw new RegraDeNegocioException("Não é possível se inscrever em um evento que não está ativo.");
         }
 
-        repository.findByUsuarioIdAndEventoIdAndStatus(usuario.getId(), eventoId, StatusInscricao.ATIVA)
-                .ifPresent(i -> {
-                    throw new ConflitoException("Este usuário já está inscrito neste evento.");
-                });
+        Optional<Inscricao> existente = repository.findByUsuarioIdAndEventoId(usuario.getId(), eventoId);
+        if (existente.isPresent()) {
+            Inscricao inscricaoExistente = existente.get();
+            if (inscricaoExistente.getStatus() == StatusInscricao.ATIVA) {
+                throw new ConflitoException("Este usuário já está inscrito neste evento.");
+            }
+            long ativas = repository.countByEventoIdAndStatus(eventoId, StatusInscricao.ATIVA);
+            if (ativas >= evento.getCapacidade()) {
+                throw new ConflitoException("Este evento já atingiu a capacidade máxima de inscritos.");
+            }
+            inscricaoExistente.setStatus(StatusInscricao.ATIVA);
+            inscricaoExistente.setPresente(false);
+            return InscricaoResponse.from(repository.save(inscricaoExistente));
+        }
 
         long ativas = repository.countByEventoIdAndStatus(eventoId, StatusInscricao.ATIVA);
         if (ativas >= evento.getCapacidade()) {

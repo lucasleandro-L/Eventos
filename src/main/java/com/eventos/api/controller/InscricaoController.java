@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@Tag(name = "Inscrições e Presença", description = "Inscrição de participantes, cancelamento e registro de presença em eventos")
+@Tag(name = "Inscrições e Presença", description = "Inscrição de participantes, consulta, cancelamento e registro de presença em eventos")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -39,6 +39,12 @@ public class InscricaoController {
     @GetMapping("/eventos/{eventoId}/inscricoes")
     public ResponseEntity<List<InscricaoResponse>> listarPorEvento(@PathVariable Long eventoId) {
         return ResponseEntity.ok(inscricaoService.listarPorEvento(eventoId));
+    }
+
+    @Operation(summary = "Buscar inscrição por ID", description = "Retorna os detalhes de uma inscrição (próprio participante, organizador do evento ou ADMIN).")
+    @GetMapping("/inscricoes/{inscricaoId}")
+    public ResponseEntity<InscricaoResponse> buscarPorId(@PathVariable Long inscricaoId) {
+        return ResponseEntity.ok(inscricaoService.buscarPorId(inscricaoId));
     }
 
     @Operation(summary = "Cancelar inscrição", description = "Cancela uma inscrição ativa. Permitido ao próprio participante ou ADMIN.")

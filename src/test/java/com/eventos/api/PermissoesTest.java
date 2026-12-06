@@ -374,6 +374,7 @@ class PermissoesTest {
         );
         assertEquals(HttpStatus.CONFLICT, duplicada.getStatusCode());
     }
+
     // ==================== 5. REGRAS DE NEGÓCIO E VALIDAÇÕES ====================
 
     @Test
@@ -469,6 +470,156 @@ class PermissoesTest {
                         .retrieve()
                         .toBodilessEntity()
         );
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
+        assertEquals(422, ex.getStatusCode().value());
+    }
+
+    // ==================== 6. COMPLEMENTO DE CRUD, REGRAS E VALIDAÇÕES ====================
+
+    @Test
+    void test18_crudEventoConsultaAtualizacaoEExclusaoComSucesso() {
+        EventoResponse criado = criarEvento(organizadorA, tokenOrganizadorA, 40);
+
+        EventoResponse consultado = client.get()
+                .uri("/eventos/" + criado.id())
+                .header("Authorization", "Bearer " + tokenParticipanteA)
+                .retrieve()
+                .body(EventoResponse.class);
+        assertNotNull(consultado);
+        assertEquals(criado.titulo(), consultado.titulo());
+
+        EventoResponse atualizado = client.put()
+                .uri("/eventos/" + criado.id())
+                .header("Authorization", "Bearer " + tokenOrganizadorA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new EventoRequest(
+                        "Titulo Atualizado " + sufixo(),
+                        "Nova descrição",
+                        LocalDate.now().plusDays(20),
+                        "Auditório 2",
+                        12,
+                        50,
+                        categoriaBase.id(),
+                        organizadorA.id()
+                ))
+                .retrieve()
+                .body(EventoResponse.class);
+        assertNotNull(atualizado);
+        assertEquals(50, atualizado.capacidade());
+
+        var respDelete = client.delete()
+                .uri("/eventos/" + criado.id())
+                .header("Authorization", "Bearer " + tokenAdmin)
+                .retrieve()
+                .toBodilessEntity();
+        assertEquals(HttpStatus.NO_CONTENT, respDelete.getStatusCode());
+    }
+
+    @Test
+    void test19_crudCategoriaListagemEAtualizacaoComSucesso() {
+        CategoriaResponse criada = client.post()
+                .uri("/categorias")
+                .header("Authorization", "Bearer " + tokenOrganizadorA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new CategoriaRequest("Categoria CRUD " + sufixo(), "Desc inicial"))
+                .retrieve()
+                .body(CategoriaResponse.class);
+        assertNotNull(criada);
+
+        CategoriaResponse atualizada = client.put()
+                .uri("/categorias/" + criada.id())
+                .header("Authorization", "Bearer " + tokenOrganizadorA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new CategoriaRequest("Categoria Editada " + sufixo(), "Desc nova"))
+                .retrieve()
+                .body(CategoriaResponse.class);
+        assertNotNull(atualizada);
+        assertEquals("Desc nova", atualizada.descricao());
+    }
+
+    @Test
+    void test20_participanteCancelaPropriaInscricaoELiberaVaga() {
+        EventoResponse evento = criarEvento(organizadorA, tokenOrganizadorA, 1);
+
+        InscricaoResponse inscricao = client.post()
+                .uri("/eventos/" + evento.id() + "/inscricoes")
+                .header("Authorization", "Bearer " + tokenParticipanteA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new InscricaoRequest(participanteA.id()))
+                .retrieve()
+                .body(InscricaoResponse.class);
+        assertNotNull(inscricao);
+
+        InscricaoResponse cancelada = client.patch()
+                .uri("/inscricoes/" + inscricao.id() + "/cancelar")
+                .header("Authorization", "Bearer " + tokenParticipanteA)
+                .retrieve()
+                .body(InscricaoResponse.class);
+        assertNotNull(cancelada);
+        assertEquals("CANCELADA", cancelada.status());
+
+        EventoResponse aposCancelamento = client.get()
+                .uri("/eventos/" + evento.id())
+                .header("Authorization", "Bearer " + tokenParticipanteA)
+                .retrieve()
+                .body(EventoResponse.class);
+        assertNotNull(aposCancelamento);
+        assertEquals(1, aposCancelamento.vagasDisponiveis());
+    }
+
+    @Test
+    void test21_inscricaoEmEventoCanceladoRetorna400BadRequest() {
+        EventoResponse evento = criarEvento(organizadorA, tokenOrganizadorA, 20);
+
+        client.patch()
+                .uri("/eventos/" + evento.id() + "/cancelar")
+                .header("Authorization", "Bearer " + tokenOrganizadorA)
+                .retrieve()
+                .toBodilessEntity();
+
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.post()
+                        .uri("/eventos/" + evento.id() + "/inscricoes")
+                        .header("Authorization", "Bearer " + tokenParticipanteA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(new InscricaoRequest(participanteA.id()))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void test22_consultaDeRecursoInexistenteRetorna404NotFound() {
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.get()
+                        .uri("/eventos/999999")
+                        .header("Authorization", "Bearer " + tokenParticipanteA)
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    void test23_criarEventoComCapacidadeZeroOuNegativaRetorna422() {
+        HttpStatusCodeException ex = assertThrows(HttpStatusCodeException.class, () ->
+                client.post()
+                        .uri("/eventos")
+                        .header("Authorization", "Bearer " + tokenOrganizadorA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(new EventoRequest(
+                                "Evento Inválido",
+                                "Desc",
+                                LocalDate.now().plusDays(5),
+                                "Auditório",
+                                4,
+                                0,
+                                categoriaBase.id(),
+                                organizadorA.id()
+                        ))
+                        .retrieve()
+                        .toBodilessEntity()
+        );
+        assertEquals(422, ex.getStatusCode().value());
     }
 }
