@@ -14,9 +14,9 @@ Instituições de ensino e organizadores de eventos frequentemente enfrentam des
 
 ## 2. Links da Aplicação Publicada
 
-* **URL Base da API (Produção):** `https://[PREENCHER-URL-DO-RENDER].onrender.com/api/v1`
-* **Documentação Interativa (Swagger UI):** `https://[PREENCHER-URL-DO-RENDER].onrender.com/swagger-ui.html`
-* **Especificação OpenAPI (JSON):** `https://[PREENCHER-URL-DO-RENDER].onrender.com/v3/api-docs`
+* **URL Base da API (Produção):** `https://eventos-o7ee.onrender.com/api/v1`
+* **Documentação Interativa (Swagger UI):** `https://eventos-o7ee.onrender.com/swagger-ui.html`
+* **Especificação OpenAPI (JSON):** `https://eventos-o7ee.onrender.com/v3/api-docs`
 
 ---
 
